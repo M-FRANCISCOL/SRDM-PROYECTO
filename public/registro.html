@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de Cuentas - SRDM</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="centrado">
+  <div class="tarjeta-mensaje">
+    <h1>SRDM · Registro</h1>
+    <p>Códigos de autorización: <b>SRDM-ADMIN-26</b>, <b>SRDM-MED-26</b>, <b>SRDM-PAC-26</b></p>
+    <form action="/registrar" method="post" style="text-align:left;">
+      <label for="nombre_usuario">Nombre de usuario</label>
+      <input id="nombre_usuario" name="nombre_usuario" required maxlength="50">
+      <label for="password">Contraseña (mínimo 8 caracteres)</label>
+      <input id="password" type="password" name="password" required minlength="8">
+      <label for="codigo_acceso">Código de autorización</label>
+      <input id="codigo_acceso" name="codigo_acceso" required maxlength="30">
+      <button type="submit" style="width:100%;">Registrar Cuenta</button>
+    </form>
+    <p style="margin-top:1rem;"><a href="/login.html">Volver al inicio de sesión</a></p>
+  </div>
+</body>
+</html>

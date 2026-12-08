@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SRDM - Panel Principal</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .admin-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.9rem;
+      margin-top: 0.75rem;
+    }
+    .kpi-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #6d28d9;
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+    }
+    .kpi-card span {
+      display: block;
+      font-size: 0.82rem;
+      color: #475569;
+      font-weight: 600;
+    }
+    .kpi-card strong {
+      display: block;
+      font-size: 1.65rem;
+      color: #1e1b4b;
+      margin-top: 0.25rem;
+    }
+    .badge-rol {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .rol-admin { background: #ede9fe; color: #5b21b6; }
+    .rol-medico { background: #dbeafe; color: #1d4ed8; }
+    .rol-paciente { background: #dcfce7; color: #15803d; }
+    .btn-peligro {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-mini {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.82rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .qr-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.75rem;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 0.75rem;
+    }
+  </style>
+  <script defer src="/navegacion.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+  <main>
+    <!-- 1. VISTA EXCLUSIVA PARA ADMINISTRADOR -->
+    <div id="vista-admin" hidden>
+      <section class="tarjeta">
+        <h1>Centro de Administración y Control · SRDM</h1>
+        <p style="color:#475569;">Supervisión global de cuentas, roles clínicos, alertas de triaje, códigos de autorización y bitácora del sistema.</p>
+        <div class="admin-kpis">
+          <div class="kpi-card"><span>Usuarios Registrados</span><strong id="kpi-usuarios">0</strong></div>
+          <div class="kpi-card" style="border-left-color:#2563eb;"><span>Médicos Activos</span><strong id="kpi-medicos">0</strong></div>
+          <div class="kpi-card" style="border-left-color:#16a34a;"><span>Expedientes Clínicos</span><strong id="kpi-expedientes">0</strong></div>
+          <div class="kpi-card" style="border-left-color:#d97706;"><span>Evaluaciones Totales</span><strong id="kpi-evaluaciones">0</strong></div>
+          <div class="kpi-card" style="border-left-color:#dc2626;"><span>Alertas Triaje Alto</span><strong id="kpi-alertas" style="color:#dc2626;">0</strong></div>
+          <div class="kpi-card" style="border-left-color:#0891b2;"><span>Documentos PDF/XLSX</span><strong id="kpi-documentos">0</strong></div>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>1. Gestión de Usuarios y Permisos de Acceso</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Usuario</th>
+                <th>Rol Actual</th>
+                <th>Expediente Vinculado</th>
+                <th>Cambiar Rol</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-admin-usuarios"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>2. Códigos de Autorización para Registro</h2>
+        <form id="form-nuevo-codigo" class="grid-2" style="margin-bottom:1rem;">
+          <div>
+            <label>Nuevo Código de Acceso *</label>
+            <input type="text" id="input-nuevo-codigo" placeholder="Ej. SRDM-MED-02" required>
+          </div>
+          <div>
+            <label>Rol que otorga *</label>
+            <select id="select-rol-codigo">
+              <option value="medico">Médico (Consulta, recolección y expedientes)</option>
+              <option value="admin">Administrador (Control total)</option>
+              <option value="paciente">Paciente (Auto-recolección)</option>
+            </select>
+          </div>
+          <div><button type="submit">Generar Código de Acceso</button></div>
+        </form>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Rol Asignado</th></tr>
+            </thead>
+            <tbody id="tabla-admin-codigos"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>3. Bitácora de Auditoría y Seguridad del Sistema</h2>
+        <div style="overflow-x:auto; max-height:320px;">
+          <table>
+            <thead>
+              <tr><th>Fecha / Hora</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Detalle</th></tr>
+            </thead>
+            <tbody id="tabla-admin-auditoria"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- 2. VISTA PARA ROL PACIENTE -->
+    <section id="sec-ficha-paciente" class="tarjeta" hidden>
+      <h1>Mi Ficha Clínica · SRDM</h1>
+      <div id="datos-ficha-existente" style="margin-top:0.75rem;"></div>
+
+      <form id="form-alta-propia" action="/api/pacientes" method="post" class="grid-2" style="margin-top:1rem;" hidden>
+        <div>
+          <label>Nombre completo *</label>
+          <input type="text" name="nombre_completo" required>
+        </div>
+        <div>
+          <label>Fecha de nacimiento *</label>
+          <input type="date" name="fecha_nacimiento" required>
+        </div>
+        <div>
+          <label>Sexo biológico *</label>
+          <select name="sexo" required>
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </div>
+        <div>
+          <label>Alergias conocidas</label>
+          <input type="text" name="alergias" value="Ninguna">
+        </div>
+        <div><button type="submit">Registrar Mi Ficha Clínica</button></div>
+      </form>
+    </section>
+
+    <!-- 3. GESTIÓN DE EXPEDIENTES (ADMIN Y MÉDICO) -->
+    <section id="panel-alta-paciente" class="tarjeta" hidden>
+      <h2>Alta de Nuevo Expediente Clínico</h2>
+      <form action="/api/pacientes" method="post" class="grid-2">
+        <div>
+          <label>Clave de Expediente *</label>
+          <input type="text" name="expediente" placeholder="Ej. EXP-101" required>
+        </div>
+        <div>
+          <label>Nombre completo del paciente *</label>
+          <input type="text" name="nombre_completo" required>
+        </div>
+        <div>
+          <label>Fecha de nacimiento *</label>
+          <input type="date" name="fecha_nacimiento" required>
+        </div>
+        <div>
+          <label>Sexo *</label>
+          <select name="sexo" required>
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </div>
+        <div>
+          <label>Alergias</label>
+          <input type="text" name="alergias" value="Ninguna">
+        </div>
+        <div>
+          <label>ID Usuario vinculado (opcional)</label>
+          <input type="number" name="usuario_id" placeholder="Opcional">
+        </div>
+        <div><button type="submit">Guardar Expediente</button></div>
+      </form>
+    </section>
+
+    <section id="sec-lista-pacientes" class="tarjeta" hidden>
+      <h2>Expedientes Clínicos Registrados en SRDM</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Expediente</th><th>Paciente</th><th>Sexo</th><th>Alergias</th><th>QR Rápido</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="tabla-pacientes"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function obtenerUrlPublicaBase() {
+      const origin = window.location.origin;
+      if (!origin.includes('localhost') && !origin.includes('127.0.0.1')) {
+        localStorage.setItem('srdm_url_publica', origin);
+        return origin;
+      }
+      return localStorage.getItem('srdm_url_publica') || origin;
+    }
+
+    function configurarUrlQrManual() {
+      const actual = obtenerUrlPublicaBase();
+      const nueva = prompt(
+        'Pega la URL pública HTTPS de tu túnel ngrok (ej. https://tu-subdominio.ngrok-free.dev) para que el QR funcione desde cualquier celular:',
+        actual
+      );
+      if (nueva && nueva.trim().startsWith('http')) {
+        localStorage.setItem('srdm_url_publica', nueva.trim().replace(/\/$/, ''));
+        location.reload();
+      }
+    }
+
+    async function cargarPanelAdmin(sesionActual) {
+      document.getElementById('vista-admin').hidden = false;
+
+      const resKpi = await fetch('/api/admin/resumen', { credentials: 'same-origin' });
+      if (resKpi.ok) {
+        const kpi = await resKpi.json();
+        document.getElementById('kpi-usuarios').textContent = kpi.total_usuarios || 0;
+        document.getElementById('kpi-medicos').textContent = kpi.total_medicos || 0;
+        document.getElementById('kpi-expedientes').textContent = kpi.total_expedientes || 0;
+        document.getElementById('kpi-evaluaciones').textContent = kpi.total_evaluaciones || 0;
+        document.getElementById('kpi-alertas').textContent = kpi.total_alertas || 0;
+        document.getElementById('kpi-documentos').textContent = kpi.total_documentos || 0;
+      }
+
+      const resUsers = await fetch('/api/admin/usuarios', { credentials: 'same-origin' });
+      if (resUsers.ok) {
+        const usuarios = await resUsers.json();
+        document.getElementById('tabla-admin-usuarios').innerHTML = usuarios.map(u => `
+          <tr>
+            <td>${u.id}</td>
+            <td><strong>${u.nombre_usuario}</strong></td>
+            <td><span class="badge-rol rol-${u.tipo_usuario}">${u.tipo_usuario === 'medico' ? 'Médico' : u.tipo_usuario}</span></td>
+            <td>${u.expediente ? `${u.expediente} (${u.nombre_completo})` : 'Sin expediente'}</td>
+            <td>
+              <select onchange="cambiarRolUsuario(${u.id}, this.value)" ${u.id === sesionActual.id ? 'disabled' : ''}>
+                <option value="paciente" ${u.tipo_usuario === 'paciente' ? 'selected' : ''}>Paciente</option>
+                <option value="medico" ${u.tipo_usuario === 'medico' ? 'selected' : ''}>Médico</option>
+                <option value="admin" ${u.tipo_usuario === 'admin' ? 'selected' : ''}>Admin</option>
+              </select>
+            </td>
+            <td>
+              ${u.id === sesionActual.id
+                ? '<span style="color:#64748b; font-size:0.82rem;">Sesión actual</span>'
+                : `<button type="button" class="btn-peligro" onclick="eliminarUsuario(${u.id}, '${u.nombre_usuario}')">Eliminar</button>`}
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const resCod = await fetch('/api/admin/codigos', { credentials: 'same-origin' });
+      if (resCod.ok) {
+        const codigos = await resCod.json();
+        document.getElementById('tabla-admin-codigos').innerHTML = codigos.map(c => `
+          <tr>
+            <td><strong>${c.codigo}</strong></td>
+            <td><span class="badge-rol rol-${c.tipo_usuario}">${c.tipo_usuario === 'medico' ? 'Médico' : c.tipo_usuario}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      const resAud = await fetch('/api/admin/auditoria', { credentials: 'same-origin' });
+      if (resAud.ok) {
+        const logs = await resAud.json();
+        document.getElementById('tabla-admin-auditoria').innerHTML = logs.map(l => `
+          <tr>
+            <td style="font-size:0.82rem;">${new Date(l.fecha).toLocaleString()}</td>
+            <td><strong>${l.nombre_usuario}</strong></td>
+            <td><span class="badge-rol rol-${l.rol}">${l.rol}</span></td>
+            <td>${l.accion}</td>
+            <td style="font-size:0.85rem; color:#475569;">${l.detalle}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    async function cambiarRolUsuario(id, nuevoRol) {
+      const res = await fetch(`/api/admin/usuarios/rol/${id}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo_usuario: nuevoRol })
+      });
+      const data = await res.json();
+      alert(data.mensaje);
+      location.reload();
+    }
+
+    async function eliminarUsuario(id, nombre) {
+      if (!confirm(`¿Seguro que deseas eliminar al usuario "${nombre}" y todos sus datos?`)) return;
+      const res = await fetch(`/api/admin/usuarios/eliminar/${id}`, {
+        method: 'POST',
+        credentials: 'same-origin'
+      });
+      const data = await res.json();
+      alert(data.mensaje);
+      location.reload();
+    }
+
+    document.getElementById('form-nuevo-codigo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const codigo = document.getElementById('input-nuevo-codigo').value.trim();
+      const tipo_usuario = document.getElementById('select-rol-codigo').value;
+      const res = await fetch('/api/admin/codigos', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo, tipo_usuario })
+      });
+      const data = await res.json();
+      alert(data.mensaje);
+      if (data.ok) location.reload();
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const resSes = await fetch('/api/sesion', { credentials: 'same-origin' });
+      if (!resSes.ok) return;
+      const ses = await resSes.json();
+      const basePublica = obtenerUrlPublicaBase();
+      const avisoLocal = basePublica.includes('localhost')
+        ? `<div style="background:#fef3c7; color:#92400e; padding:0.55rem 0.8rem; border-radius:8px; font-size:0.85rem; margin-bottom:0.75rem;">
+             ⚠️ Estás viendo el panel en <strong>localhost</strong>. Para que el código QR conecte desde cualquier teléfono, <a href="#" onclick="configurarUrlQrManual(); return false;" style="color:#1d4ed8; font-weight:bold; text-decoration:underline;">pega aquí tu URL pública de ngrok</a> o abre el panel desde ngrok.
+           </div>`
+        : `<div style="background:#dcfce7; color:#15803d; padding:0.45rem 0.75rem; border-radius:8px; font-size:0.82rem; margin-bottom:0.75rem;">
+             ✅ Códigos QR enlazados al servidor público: <strong>${basePublica}</strong> (<a href="#" onclick="configurarUrlQrManual(); return false;" style="color:#1d4ed8;">cambiar</a>)
+           </div>`;
+
+      if (ses.tipo_usuario === 'paciente') {
+        const secPac = document.getElementById('sec-ficha-paciente');
+        secPac.hidden = false;
+        const res = await fetch('/api/pacientes/buscar', { credentials: 'same-origin' });
+        const lista = await res.json();
+        const cont = document.getElementById('datos-ficha-existente');
+        if (lista.length > 0) {
+          const p = lista[0];
+          const urlQr = `${basePublica}/evaluacion.html?paciente_id=${p.id}`;
+          cont.innerHTML = `
+            ${avisoLocal}
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem; align-items:center;">
+              <div>
+                <p><strong>Expediente:</strong> ${p.expediente}</p>
+                <p><strong>Nombre:</strong> ${p.nombre_completo}</p>
+                <p><strong>Sexo:</strong> ${p.sexo === 'M' ? 'Masculino' : 'Femenino'}</p>
+                <p><strong>Alergias:</strong> ${p.alergias || 'Ninguna'}</p>
+                <a class="btn" href="/evaluacion.html" style="display:inline-block; margin-top:0.75rem;">Ir a Auto-Recolección de Sensores →</a>
+              </div>
+              <div class="qr-box">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=135x135&data=${encodeURIComponent(urlQr)}" alt="QR Expediente">
+                <span style="font-size:0.75rem; color:#475569; margin-top:0.3rem;">QR para consulta médica</span>
+              </div>
+            </div>
+          `;
+        } else {
+          cont.innerHTML = '<p>No tienes una ficha médica registrada aún. Completa tus datos:</p>';
+          document.getElementById('form-alta-propia').hidden = false;
+        }
+        return;
+      }
+
+      if (ses.tipo_usuario === 'admin') {
+        await cargarPanelAdmin(ses);
+      }
+
+      const secLista = document.getElementById('sec-lista-pacientes');
+      secLista.hidden = false;
+      secLista.insertAdjacentHTML('afterbegin', avisoLocal);
+
+      const res = await fetch('/api/pacientes/buscar', { credentials: 'same-origin' });
+      const pacientes = await res.json();
+      document.getElementById('tabla-pacientes').innerHTML = pacientes.map(p => {
+        const urlQr = `${basePublica}/evaluacion.html?paciente_id=${p.id}`;
+        return `
+        <tr>
+          <td><strong>${p.expediente}</strong></td>
+          <td>${p.nombre_completo}</td>
+          <td>${p.sexo}</td>
+          <td>${p.alergias || 'Ninguna'}</td>
+          <td>
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=64x64&data=${encodeURIComponent(urlQr)}" alt="QR ${p.expediente}" title="Escanea para evaluar a ${p.nombre_completo}">
+          </td>
+          <td style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
+            ${ses.tipo_usuario === 'medico' ? `<a class="btn-mini" href="/evaluacion.html?paciente_id=${p.id}">Evaluar</a>` : ''}
+            <form action="/api/pacientes/editar/${p.id}" method="post" style="display:inline-flex; gap:0.3rem; margin:0;">
+              <input type="text" name="nombre_completo" value="${p.nombre_completo}" style="width:130px; padding:0.25rem;" required>
+              <input type="text" name="alergias" value="${p.alergias || 'Ninguna'}" style="width:95px; padding:0.25rem;">
+              <button type="submit" class="btn-mini">Guardar</button>
+            </form>
+            ${ses.tipo_usuario === 'admin' ? `
+              <form action="/api/pacientes/eliminar/${p.id}" method="post" onsubmit="return confirm('¿Eliminar expediente ${p.expediente}?');" style="margin:0;">
+                <button type="submit" class="btn-peligro">Eliminar</button>
+              </form>` : ''}
+          </td>
+        </tr>
+      `}).join('');
+    });
+  </script>
+</body>
+</html>

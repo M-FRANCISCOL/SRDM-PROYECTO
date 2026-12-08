@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SRDM - Auto-Recolección Biomédica Integral</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .guia-visual-contenedor {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      margin: 0.65rem 0;
+    }
+    .guia-animacion-box {
+      width: 82px;
+      height: 82px;
+      min-width: 82px;
+      background: #eef2ff;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 1px solid #c7d2fe;
+    }
+    .modal-animacion-box {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto 0.75rem auto;
+      background: #f1f5f9;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #cbd5e1;
+    }
+    .visor-fotogrametria {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      height: 360px;
+      margin: 0.65rem auto;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 2px solid #0284c7;
+      touch-action: none;
+    }
+    .visor-fotogrametria video,
+    .visor-fotogrametria canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .linea-calibracion {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 2px #000;
+    }
+    .linea-calibracion span {
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .snellen-caja {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+      margin: 0.75rem 0;
+    }
+    .snellen-letra {
+      font-family: monospace;
+      font-weight: 900;
+      line-height: 1;
+      display: inline-block;
+      margin: 0.75rem 0;
+      transition: transform 0.2s, font-size 0.2s;
+      user-select: none;
+    }
+    .snellen-controles {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+      max-width: 340px;
+      margin: 0.5rem auto 0 auto;
+    }
+    .zonas-dolor-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.5rem;
+    }
+    .chip-zona {
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .chip-zona.activa {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
+
+    @keyframes pulsoDedo { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+    @keyframes ondaSoplido { 0% { transform: translateX(0); opacity: 0.2; } 50% { opacity: 1; } 100% { transform: translateX(14px); opacity: 0; } }
+    @keyframes microTemblor { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
+    @keyframes toqueVerde { 0%, 45% { fill: #ef4444; } 55%, 85% { fill: #22c55e; } 100% { fill: #ef4444; } }
+    @keyframes dedoTap { 0%, 50% { transform: translate(0, 0); } 65% { transform: translate(-6px, -6px); } 100% { transform: translate(0, 0); } }
+    @keyframes flexionAngulo { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-55deg); } }
+    @keyframes ojosEnfoque { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.82); } }
+    @keyframes ondaSonido { 0% { transform: scale(0.7); opacity: 0.9; } 100% { transform: scale(1.4); opacity: 0; } }
+    @keyframes balanceoRomberg { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+    @keyframes pulsoDolor { 0%, 100% { r: 5; opacity: 0.9; } 50% { r: 10; opacity: 0.35; } }
+    @keyframes escaneoAltura { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(36px); } }
+
+    .anim-pulso { animation: pulsoDedo 1.1s infinite ease-in-out; transform-origin: center; }
+    .anim-soplido-1 { animation: ondaSoplido 1.2s infinite ease-out; }
+    .anim-temblor { animation: microTemblor 0.35s infinite ease-in-out; transform-origin: 15px 45px; }
+    .anim-reaccion-btn { animation: toqueVerde 2.2s infinite; }
+    .anim-reaccion-dedo { animation: dedoTap 2.2s infinite; }
+    .anim-goniometro { animation: flexionAngulo 2.4s infinite ease-in-out; transform-origin: 28px 52px; }
+    .anim-snellen { animation: ojosEnfoque 2.2s infinite ease-in-out; transform-origin: center; }
+    .anim-audio { animation: ondaSonido 1.4s infinite ease-out; transform-origin: 22px 35px; }
+    .anim-romberg { animation: balanceoRomberg 2.4s infinite ease-in-out; transform-origin: 35px 60px; }
+    .anim-dolor { animation: pulsoDolor 1.3s infinite ease-in-out; }
+    .anim-escaneo-altura { animation: escaneoAltura 2.4s infinite ease-in-out; }
+  </style>
+  <script defer src="/navegacion.js"></script>
+  <script defer src="/sensores.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <!-- 1. Selección de expediente -->
+    <section class="tarjeta" id="seccion-paciente">
+      <h2>1. Expediente Clínico Activo</h2>
+      <div id="panel-staff">
+        <label for="buscar-paciente">Buscar paciente por nombre o expediente:</label>
+        <input type="text" id="buscar-paciente" placeholder="Ej. EXP-001 o Juan Pérez">
+        <select id="select-paciente"></select>
+      </div>
+      <div id="panel-paciente-propio" style="display:none;">
+        <p id="estado-ficha-propia">Verificando tu ficha clínica...</p>
+      </div>
+    </section>
+
+    <!-- 2. SENSOR PPG -->
+    <section class="tarjeta">
+      <h2>2. Fotopletismografía (Pulso, HRV y SpO₂)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box" id="svg-guia-ppg">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <rect x="20" y="8" width="30" height="54" rx="5" fill="#1e293b"/>
+            <circle cx="35" cy="20" r="5" fill="#334155"/>
+            <circle cx="35" cy="30" r="3" fill="#fef08a"/>
+            <circle class="anim-pulso" cx="35" cy="24" r="11" fill="rgba(239,68,68,0.45)"/>
+            <path d="M35 24 C45 24, 58 32, 58 46 L42 54 C35 45, 30 34, 35 24 Z" fill="#fda4af" stroke="#e11d48" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Coloca la yema de tu dedo índice cubriendo <strong>la cámara trasera principal y el flash</strong> durante <strong>15 segundos</strong>.
+        </div>
+      </div>
+      <canvas id="canvas-ppg" width="100" height="100" style="display:none;"></canvas>
+      <button type="button" class="btn" id="btn-ppg">Iniciar Medición de Pulso y SpO₂ (15s)</button>
+      <div class="resultados-grid">
+        <div><strong>Frecuencia Cardíaca:</strong> <span id="val-lpm">--</span> lpm</div>
+        <div><strong>HRV (RMSSD):</strong> <span id="val-hrv">--</span> ms</div>
+        <div><strong>SpO₂ Estimada:</strong> <span id="val-spo2">--</span> %</div>
+      </div>
+      <div id="interp-ppg" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 3. ESPIROMETRÍA ACÚSTICA -->
+    <section class="tarjeta">
+      <h2>3. Capacidad Espiratoria Acústica (Prueba de Soplido)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box" id="svg-guia-soplido">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <circle cx="18" cy="30" r="10" fill="#93c5fd"/>
+            <path d="M8 54 C8 44, 28 44, 28 54" fill="#60a5fa"/>
+            <path class="anim-soplido-1" d="M30 28 Q38 24, 44 28" stroke="#0284c7" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <rect x="50" y="16" width="12" height="38" rx="3" fill="#1e293b"/>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Inhala hondo, acerca el micrófono inferior a <strong>15 cm de tu boca</strong> y sopla de forma continua durante <strong>8 segundos</strong>.
+        </div>
+      </div>
+      <button type="button" class="btn" id="btn-soplido">Iniciar Prueba de Soplido (8s)</button>
+      <div class="resultados-grid">
+        <div><strong>Duración efectiva:</strong> <span id="val-soplido-seg">--</span> s</div>
+        <div><strong>Intensidad acústica:</strong> <span id="val-soplido-db">--</span> dB</div>
+      </div>
+      <div id="interp-soplido" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 4. TEMBLOR POSTURAL -->
+    <section class="tarjeta">
+      <h2>4. Análisis de Temblor Postural (Acelerómetro)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box" id="svg-guia-temblor">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <circle cx="14" cy="24" r="7" fill="#a78bfa"/>
+            <rect x="9" y="33" width="10" height="24" rx="4" fill="#7c3aed"/>
+            <g class="anim-temblor">
+              <line x1="18" y1="38" x2="48" y2="38" stroke="#a78bfa" stroke-width="5" stroke-linecap="round"/>
+              <rect x="47" y="25" width="9" height="20" rx="2" fill="#1e293b"/>
+            </g>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Sostén el teléfono con el <strong>brazo extendido al frente</strong> sin apoyarlo durante <strong>10 segundos</strong>.
+        </div>
+      </div>
+      <button type="button" class="btn" id="btn-temblor">Medir Estabilidad y Temblor (10s)</button>
+      <div class="resultados-grid">
+        <div><strong>Frecuencia dominante:</strong> <span id="val-temblor-hz">--</span> Hz</div>
+        <div><strong>Clasificación:</strong> <span id="val-temblor-clase">--</span></div>
+      </div>
+      <div id="interp-temblor" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 5. TIEMPO DE REACCIÓN -->
+    <section class="tarjeta">
+      <h2>5. Tiempo de Reacción Visomotora (5 Toques)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <rect x="14" y="12" width="32" height="46" rx="5" fill="#1e293b"/>
+            <rect class="anim-reaccion-btn" x="18" y="18" width="24" height="34" rx="3" fill="#ef4444"/>
+            <path class="anim-reaccion-dedo" d="M44 38 L58 50 L50 56 L38 43 Z" fill="#fda4af" stroke="#be123c" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Espera sin tocar mientras el recuadro esté en <strong>rojo</strong>; toca lo más rápido posible en cuanto cambie a <strong>verde</strong> (5 intentos).
+        </div>
+      </div>
+      <div id="zona-reaccion" class="caja-reaccion" style="padding:1.5rem; text-align:center; background:#e2e8f0; border-radius:8px; margin:0.75rem 0; font-weight:bold; cursor:pointer;">
+        Pulsa el botón para comenzar la prueba (5 toques)
+      </div>
+      <button type="button" class="btn" id="btn-reaccion">Iniciar Prueba de Reacción (5 toques)</button>
+      <div class="resultados-grid">
+        <div><strong>Promedio de respuesta:</strong> <span id="val-reaccion">--</span> ms</div>
+      </div>
+      <div id="interp-reaccion" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 6. GONIÓMETRO DIGITAL -->
+    <section class="tarjeta">
+      <h2>6. Goniómetro Articular Digital</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box" id="svg-guia-goniometro">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <path d="M28 52 A16 16 0 0 1 44 36" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3 2"/>
+            <line x1="28" y1="52" x2="56" y2="52" stroke="#64748b" stroke-width="6" stroke-linecap="round"/>
+            <g class="anim-goniometro">
+              <line x1="28" y1="52" x2="54" y2="52" stroke="#0284c7" stroke-width="6" stroke-linecap="round"/>
+              <rect x="34" y="45" width="16" height="6" rx="2" fill="#1e293b"/>
+            </g>
+            <circle cx="28" cy="52" r="4" fill="#0f172a"/>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Apoya el borde largo del teléfono sobre el segmento móvil de la articulación y mantenlo en máxima flexión por <strong>5 segundos</strong>.
+        </div>
+      </div>
+      <button type="button" class="btn" id="btn-goniometro">Capturar Ángulo Articular (5s)</button>
+      <div class="resultados-grid">
+        <div><strong>Ángulo medido:</strong> <span id="val-goniometro">--</span> °</div>
+      </div>
+      <div id="interp-goniometro" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 7. AGUDEZA VISUAL DIGITAL -->
+    <section class="tarjeta">
+      <h2>7. Agudeza Visual Digital (Test Optotipo E de Snellen)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <ellipse cx="35" cy="35" rx="24" ry="14" fill="#ffffff" stroke="#0284c7" stroke-width="2.5"/>
+            <circle class="anim-snellen" cx="35" cy="35" r="8" fill="#0284c7"/>
+            <circle cx="35" cy="35" r="3.5" fill="#0f172a"/>
+            <text x="27" y="16" font-size="9" font-weight="bold" fill="#475569">40cm</text>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Sostén la pantalla a <strong>40 cm</strong> de distancia y selecciona hacia dónde apuntan las barras de la letra <strong>E</strong> conforme se hace más pequeña.
+        </div>
+      </div>
+      <div class="snellen-caja">
+        <div id="snellen-instruccion" style="font-size:0.9rem; color:#475569;">Indica hacia dónde apuntan las patas de la letra <strong>E</strong>:</div>
+        <div id="snellen-optotipo" class="snellen-letra" style="font-size:56px;">E</div>
+        <div class="snellen-controles">
+          <button type="button" class="btn snellen-btn" data-dir="180">⬅ Izquierda</button>
+          <button type="button" class="btn snellen-btn" data-dir="270">⬆ Arriba</button>
+          <button type="button" class="btn snellen-btn" data-dir="90">⬇ Abajo</button>
+          <button type="button" class="btn snellen-btn" data-dir="0">➡ Derecha</button>
+        </div>
+      </div>
+      <button type="button" class="btn" id="btn-iniciar-snellen" style="background:#0284c7;">Reiniciar Test Visual</button>
+      <div class="resultados-grid">
+        <div><strong>Agudeza Visual Estimada:</strong> <span id="val-agudeza">--</span></div>
+      </div>
+    </section>
+
+    <!-- 8. AUDIOMETRÍA TONAL BÁSICA -->
+    <section class="tarjeta">
+      <h2>8. Audiometría Tonal Básica (Barrido de Frecuencias)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <path d="M24 22 C16 22, 14 34, 18 42 C20 46, 22 50, 26 48" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/>
+            <circle class="anim-audio" cx="22" cy="35" r="10" fill="none" stroke="#8b5cf6" stroke-width="2"/>
+            <circle class="anim-audio" cx="22" cy="35" r="16" fill="none" stroke="#a78bfa" stroke-width="1.5" style="animation-delay:0.4s;"/>
+            <text x="36" y="38" font-size="10" font-weight="bold" fill="#6d28d9">Hz ♪</text>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Colócate en un sitio silencioso (o usa audífonos), sube el volumen al 50% y pulsa <strong>"¡Lo escucho!"</strong> en cuanto percibas cada tono.
+        </div>
+      </div>
+      <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin:0.65rem 0;">
+        <button type="button" class="btn" id="btn-iniciar-audio" style="background:#7c3aed;">Iniciar Barrido Auditivo</button>
+        <button type="button" class="btn" id="btn-escucho-tono" style="background:#16a34a;" disabled>✋ ¡Lo escucho!</button>
+      </div>
+      <div id="estado-audiometria" style="font-weight:600; color:#334155; margin-bottom:0.4rem;">Listo para iniciar (usa audífonos o lugar silencioso).</div>
+      <div class="resultados-grid">
+        <div><strong>Umbral Auditivo:</strong> <span id="val-audiometria">--</span></div>
+      </div>
+    </section>
+
+    <!-- 9. EQUILIBRIO POSTURAL (ROMBERG) -->
+    <section class="tarjeta">
+      <h2>9. Estabilidad Postural y Equilibrio (Test de Romberg)</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box" id="svg-guia-romberg">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <line x1="15" y1="62" x2="55" y2="62" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <g class="anim-romberg">
+              <circle cx="35" cy="16" r="6" fill="#0ea5e9"/>
+              <rect x="29" y="24" width="12" height="22" rx="4" fill="#0284c7"/>
+              <rect x="31" y="29" width="8" height="11" rx="1.5" fill="#1e293b"/>
+              <line x1="32" y1="46" x2="32" y2="61" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/>
+              <line x1="38" y1="46" x2="38" y2="61" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Ponte de pie con los <strong>pies juntos</strong>, sostén el teléfono pegado al centro de tu pecho y cierra los ojos durante <strong>12 segundos</strong>.
+        </div>
+      </div>
+      <button type="button" class="btn" id="btn-romberg">Medir Equilibrio Postural (12s)</button>
+      <div class="resultados-grid">
+        <div><strong>Oscilación postural:</strong> <span id="val-equilibrio">--</span> cm</div>
+      </div>
+      <div id="interp-equilibrio" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 10. ESCALA EVA DE DOLOR -->
+    <section class="tarjeta">
+      <h2>10. Escala Analógica de Dolor (EVA) y Localización</h2>
+      <div class="guia-visual-contenedor">
+        <div class="guia-animacion-box">
+          <svg viewBox="0 0 70 70" width="64" height="64">
+            <circle cx="35" cy="14" r="6" fill="#94a3b8"/>
+            <rect x="27" y="22" width="16" height="24" rx="5" fill="#cbd5e1"/>
+            <line x1="31" y1="46" x2="31" y2="62" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+            <line x1="39" y1="46" x2="39" y2="62" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+            <circle class="anim-dolor" cx="35" cy="32" r="6" fill="#ef4444"/>
+          </svg>
+        </div>
+        <div style="font-size:0.9rem; color:#334155;">
+          <strong>Cómo hacerlo:</strong> Desliza la barra del <strong>0 al 10</strong> según tu intensidad de molestia actual y selecciona la región corporal afectada.
+        </div>
+      </div>
+      <div class="grid-form">
+        <label>Nivel de dolor actual (0 = Sin dolor · 10 = Dolor máximo):
+          <input type="range" id="input-dolor-eva" min="0" max="10" value="0" style="width:100%;">
+          <div style="font-weight:700; margin-top:0.25rem; color:#1e293b;">Intensidad: <span id="val-dolor-eva">0</span> / 10</div>
+        </label>
+      </div>
+      <div style="margin-top:0.5rem;">
+        <strong style="font-size:0.9rem;">Selecciona la zona corporal principal afectada:</strong>
+        <div class="zonas-dolor-grid" id="contenedor-zonas-dolor">
+          <button type="button" class="chip-zona activa" data-zona="Sin dolor">Sin dolor</button>
+          <button type="button" class="chip-zona" data-zona="Cabeza / Cuello">Cabeza / Cuello</button>
+          <button type="button" class="chip-zona" data-zona="Tórax / Pecho">Tórax / Pecho</button>
+          <button type="button" class="chip-zona" data-zona="Abdomen">Abdomen</button>
+          <button type="button" class="chip-zona" data-zona="Espalda / Lumbar">Espalda / Lumbar</button>
+          <button type="button" class="chip-zona" data-zona="Extremidades Superiores">Brazos / Manos</button>
+          <button type="button" class="chip-zona" data-zona="Extremidades Inferiores">Piernas / Rodillas</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. ANTROPOMETRÍA Y MEDIDOR FOTOGRAMÉTRICO DE ESTATURA DE ALTA PRECISIÓN -->
+    <section class="tarjeta">
+      <h2>11. Antropometría Clínica y Temperatura</h2>
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:0.85rem; margin-bottom:0.85rem;">
+        <div class="guia-visual-contenedor" style="margin-top:0;">
+          <div class="guia-animacion-box">
+            <svg viewBox="0 0 70 70" width="64" height="64">
+              <circle cx="35" cy="18" r="5" fill="#16a34a"/>
+              <line x1="35" y1="23" x2="35" y2="44" stroke="#16a34a" stroke-width="3"/>
+              <line x1="35" y1="44" x2="30" y2="58" stroke="#16a34a" stroke-width="2.5"/>
+              <line x1="35" y1="44" x2="40" y2="58" stroke="#16a34a" stroke-width="2.5"/>
+              <line class="anim-escaneo-altura" x1="12" y1="14" x2="58" y2="14" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 2"/>
+            </svg>
+          </div>
+          <div style="font-size:0.88rem; color:#334155;">
+            <strong>📏 Medidor Fotogramétrico de Estatura (±1 cm):</strong> Encuadra de cuerpo completo a la persona (dejando margen arriba y abajo) y pulsa <strong>"Capturar Foto"</strong>. Luego arrastra las 3 líneas sobre la foto: <strong>Pies</strong>, <strong>Referencia conocida</strong> (ej. tu cintura = 100 cm o silla = 90 cm) y <strong>Coronilla</strong>.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center; margin:0.55rem 0;">
+          <label style="margin:0; font-size:0.86rem;">Altura marca referencia (cm):
+            <input type="number" id="altura-referencia-cm" value="100" min="30" max="200" style="width:75px; display:inline-block; margin-left:0.25rem;" title="Ej. 100 cm (ombligo/cintura), 90 cm (respaldo silla) o 200 cm (marco puerta)">
+          </label>
+          <button type="button" class="btn" id="btn-activar-visor-estatura" style="background:#334155;">1. Abrir Cámara</button>
+          <button type="button" class="btn" id="btn-capturar-foto-estatura" style="background:#0284c7;" disabled>2. Capturar Encuadre</button>
+          <button type="button" class="btn" id="btn-confirmar-estatura" style="background:#16a34a;" disabled>3. Aplicar Estatura</button>
+        </div>
+
+        <div id="contenedor-visor-estatura" class="visor-fotogrametria" style="display:none;">
+          <video id="video-clinometro" autoplay playsinline muted></video>
+          <canvas id="canvas-foto-estatura" style="display:none;"></canvas>
+
+          <!-- 3 Líneas horizontales arrastrables -->
+          <div id="linea-cabeza" class="linea-calibracion" style="top:15%; background:#22c55e;">
+            <span style="background:#15803d;">▲ CORONILLA (Cabeza)</span>
+          </div>
+          <div id="linea-referencia" class="linea-calibracion" style="top:52%; background:#f59e0b;">
+            <span style="background:#b45309;">◆ MARCA REFERENCIA (<span id="lbl-ref-cm">100</span> cm)</span>
+          </div>
+          <div id="linea-pies" class="linea-calibracion" style="top:88%; background:#38bdf8;">
+            <span style="background:#0369a1;">▼ PLANTA DE LOS PIES</span>
+          </div>
+        </div>
+
+        <div id="estado-clinometro-estatura" style="font-size:0.88rem; color:#1e293b; font-weight:700; margin-top:0.4rem;">
+          Abre la cámara, encuadra de pies a cabeza y captura la foto para alinear las líneas.
+        </div>
+      </div>
+
+      <div class="grid-form">
+        <label>Sexo para cálculo de grasa:
+          <select id="ant-sexo">
+            <option value="M">Masculino</option>
+            <option value="F">Femenino</option>
+          </select>
+        </label>
+        <label>Peso (kg) *: <input type="number" step="0.1" id="ant-peso" placeholder="Ingresa peso en kg" required></label>
+        <label>Estatura (cm) *: <input type="number" step="0.1" id="ant-estatura" placeholder="Usa el medidor o ingresa cm" required></label>
+        <label>Cintura (cm) *: <input type="number" step="0.1" id="ant-cintura" placeholder="Ingresa cintura en cm" required></label>
+        <label>Cuello (cm) *: <input type="number" step="0.1" id="ant-cuello" placeholder="Ingresa cuello en cm" required></label>
+        <label>Temperatura corporal (°C) *: <input type="number" step="0.1" id="val-temp" placeholder="Ej. 36.6" required></label>
+      </div>
+      <button type="button" class="btn" id="btn-calcular-ant" style="margin-top:0.75rem;">Calcular e Interpretar Antropometría</button>
+      <div class="resultados-grid">
+        <div><strong>IMC:</strong> <span id="res-imc">--</span></div>
+        <div><strong>Índice Cintura/Estatura:</strong> <span id="res-ice">--</span></div>
+        <div><strong>Grasa Corporal:</strong> <span id="res-grasa">--</span> %</div>
+        <div><strong>Peso Ideal:</strong> <span id="res-peso-ideal">--</span> kg</div>
+        <div><strong>TMB:</strong> <span id="res-tmb">--</span> kcal/día</div>
+      </div>
+      <div id="interp-antropometria" class="interpretacion-box" style="display:none;"></div>
+    </section>
+
+    <!-- 12. GUARDAR TODO -->
+    <section class="tarjeta">
+      <button type="button" class="btn" id="btn-guardar-todo" style="width:100%; font-size:1.1rem; padding:1rem;">
+        Guardar Evaluación Biomédica Completa en SRDM
+      </button>
+      <div id="estado-guardado" style="margin-top:0.85rem; font-weight:bold; padding:0.75rem; border-radius:8px; display:none;"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DE MEDICIÓN -->
+  <div id="modal-medicion-overlay" class="modal-overlay">
+    <div id="modal-medicion-caja" class="modal-medicion">
+      <div id="modal-icono" class="spinner-pulso" style="font-size:2rem; margin-bottom:0.25rem;">🩺</div>
+      <div id="modal-camara-contenedor" style="display:none; margin:0.6rem auto; width:100%; max-width:260px;">
+        <video id="video-ppg" autoplay playsinline muted style="width:100%; height:150px; background:#0f172a; border-radius:12px; object-fit:cover; border:3px solid #ef4444;"></video>
+        <div id="estado-calidad-ppg" style="font-size:0.82rem; color:#dc2626; font-weight:700; margin-top:0.3rem; padding:0.25rem; border-radius:6px; background:#fee2e2;">
+          ⚠️ Coloca tu dedo cubriendo el lente y el flash
+        </div>
+      </div>
+      <div id="modal-animacion-contenedor" class="modal-animacion-box" style="display:none;"></div>
+      <h3 id="modal-titulo">Medición en proceso...</h3>
+      <p id="modal-descripcion">Mantén la posición indicada sin moverte.</p>
+      <div class="barra-progreso-modal">
+        <div id="modal-barra" class="barra-progreso-relleno"></div>
+      </div>
+      <p id="modal-tiempo" style="font-weight:bold; font-size:0.95rem; color:#475569;">Iniciando sensor...</p>
+    </div>
+  </div>
+</body>
+</html>

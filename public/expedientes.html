@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SRDM - Expedientes, Gráficas y Reportes PDF</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .triaje-badge {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .triaje-Normal { background: #dcfce7; color: #15803d; }
+    .triaje-Precaucion { background: #fef3c7; color: #b45309; }
+    .triaje-Prioridad { background: #fee2e2; color: #b91c1c; }
+    .btn-pdf {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .btn-nota {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+  </style>
+  <script defer src="/navegacion.js"></script>
+</head>
+<body>
+  <div id="navbar"></div>
+  <main>
+    <!-- Gráficas de Evolución Longitudinal -->
+    <section class="tarjeta">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <h2 style="margin:0;">Evolución Clínica Longitudinal (FC, SpO₂ e IMC)</h2>
+        <div id="filtro-grafica-staff">
+          <select id="select-paciente-grafica" style="min-width:220px;"></select>
+        </div>
+      </div>
+      <div style="position:relative; height:260px; width:100%; margin-top:0.85rem;">
+        <canvas id="grafica-evolucion"></canvas>
+      </div>
+    </section>
+
+    <!-- Subida de documentos (Solo Médico y Admin) -->
+    <section id="panel-subir-doc" class="tarjeta" hidden>
+      <h2>Subir Estudio Clínico al Expediente (PDF o Excel .xlsx)</h2>
+      <form action="/api/documentos" method="post" enctype="multipart/form-data" class="grid-2">
+        <div>
+          <label>Paciente *</label>
+          <select name="paciente_id" id="doc-select-paciente" required></select>
+        </div>
+        <div>
+          <label>Archivo PDF o XLSX (máx. 5 MB) *</label>
+          <input type="file" name="documento" accept=".pdf,.xlsx" required>
+        </div>
+        <div><button type="submit">Guardar Documento en Servidor y MySQL</button></div>
+      </form>
+      <div style="margin-top:0.75rem;">
+        <a class="btn" href="/api/reportes/excel">Exportar Reporte Global de Datos Médicos (.xlsx)</a>
+      </div>
+    </section>
+
+    <!-- Historial de Evaluaciones con Triaje, Notas Médicas y Reporte PDF -->
+    <section class="tarjeta">
+      <h2>Historial de Evaluaciones Biomédicas y Reportes PDF</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Paciente</th>
+              <th>Triaje</th>
+              <th>Signos (FC / SpO₂ / Temp)</th>
+              <th>Sensorial (Visión / Audio / Eq / EVA)</th>
+              <th>IMC</th>
+              <th>Diagnóstico Médico</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-historial"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Documentos PDF / XLSX Adjuntos -->
+    <section class="tarjeta">
+      <h2>Documentos Clínicos Adjuntos (PDF / Excel)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Expediente</th><th>Paciente</th><th>Archivo</th><th>Tipo</th><th>Descarga</th></tr>
+          </thead>
+          <tbody id="tabla-documentos"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let historialGlobal = [];
+    let chartInstancia = null;
+    let rolActual = 'paciente';
+
+    function renderizarGrafica(datos) {
+      const ordenados = [...datos].reverse();
+      const etiquetas = ordenados.map(r => new Date(r.fecha_evaluacion).toLocaleDateString());
+      const fcs = ordenados.map(r => r.frecuencia_cardiaca_lpm);
+      const spo2s = ordenados.map(r => r.spo2_estimada);
+      const imcs = ordenados.map(r => r.imc);
+
+      const ctx = document.getElementById('grafica-evolucion').getContext('2d');
+      if (chartInstancia) chartInstancia.destroy();
+
+      chartInstancia = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: etiquetas,
+          datasets: [
+            { label: 'Pulso (lpm)', data: fcs, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)', tension: 0.3 },
+            { label: 'SpO₂ (%)', data: spo2s, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.1)', tension: 0.3 },
+            { label: 'IMC', data: imcs, borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.1)', tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    async function agregarNotaMedica(evalId, dxActual, notaActual) {
+      const dx = prompt('Diagnóstico presuntivo / impresión clínica:', dxActual || '');
+      if (dx === null) return;
+      const nota = prompt('Notas de evolución e indicaciones médicas:', notaActual || '');
+      if (nota === null) return;
+
+      const res = await fetch(`/api/evaluaciones/nota/${evalId}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diagnostico_medico: dx, nota_medica: nota })
+      });
+      const data = await res.json();
+      alert(data.mensaje);
+      if (data.ok) location.reload();
+    }
+
+    function imprimirReportePdf(idx) {
+      const r = historialGlobal[idx];
+      if (!r) return;
+      const ventana = window.open('', '_blank', 'width=820,height=900');
+      ventana.document.write(`
+        <!doctype html>
+        <html lang="es">
+        <head>
+          <meta charset="utf-8">
+          <title>Reporte Clínico SRDM - ${r.expediente}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #1e293b; padding: 2rem; line-height: 1.5; }
+            .header { border-bottom: 3px solid #1e1b4b; padding-bottom: 0.75rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; }
+            h1 { margin: 0; font-size: 1.35rem; color: #1e1b4b; }
+            table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+            th, td { border: 1px solid #cbd5e1; padding: 0.55rem; text-align: left; font-size: 0.9rem; }
+            th { background: #f1f5f9; }
+            .caja-dx { background: #f8fafc; border: 1px solid #94a3b8; padding: 1rem; border-radius: 6px; margin-top: 1rem; }
+            .firma { margin-top: 3.5rem; text-align: center; width: 260px; border-top: 1px solid #334155; padding-top: 0.4rem; font-size: 0.85rem; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h1>SRDM · Reporte de Evaluación Biomédica</h1>
+              <div>Sistema de Recolección de Datos Médicos</div>
+            </div>
+            <div style="text-align:right; font-size:0.85rem;">
+              <strong>Fecha:</strong> ${new Date(r.fecha_evaluacion).toLocaleString()}<br>
+              <strong>Triaje:</strong> ${r.triaje_nivel || 'Normal'}
+            </div>
+          </div>
+
+          <table>
+            <tr><th>Expediente</th><td>${r.expediente}</td><th>Paciente</th><td>${r.nombre_completo}</td></tr>
+            <tr><th>Sexo</th><td>${r.sexo === 'M' ? 'Masculino' : 'Femenino'}</td><th>Alergias</th><td>${r.alergias || 'Ninguna'}</td></tr>
+          </table>
+
+          <h3>1. Signos Vitales y Sensores Biomédicos</h3>
+          <table>
+            <tr><th>Frecuencia Cardíaca</th><td>${r.frecuencia_cardiaca_lpm} lpm</td><th>HRV (RMSSD)</th><td>${r.hrv_rmssd_ms} ms</td></tr>
+            <tr><th>SpO₂ Estimada</th><td>${r.spo2_estimada} %</td><th>Temperatura</th><td>${r.temperatura_c} °C</td></tr>
+            <tr><th>Soplido Espiratorio</th><td>${r.soplido_duracion_seg} s (${r.soplido_indice_db} dB)</td><th>Temblor Postural</th><td>${r.temblor_hz} Hz (${r.temblor_clasificacion})</td></tr>
+            <tr><th>Tiempo Reacción</th><td>${r.reaccion_ms} ms</td><th>Goniómetro Articular</th><td>${r.goniometro_grados} °</td></tr>
+            <tr><th>Agudeza Visual</th><td>${r.agudeza_visual || 'No evaluada'}</td><th>Audiometría Tonal</th><td>${r.audiometria_umbral || 'No evaluada'}</td></tr>
+            <tr><th>Equilibrio Romberg</th><td>${r.equilibrio_sway_cm ? r.equilibrio_sway_cm + ' cm' : 'No evaluado'}</td><th>Dolor (EVA)</th><td>${r.dolor_eva ?? 0}/10 (${r.dolor_zona || 'Sin dolor'})</td></tr>
+          </table>
+
+          <h3>2. Antropometría y Composición Corporal</h3>
+          <table>
+            <tr><th>Peso</th><td>${r.peso_kg} kg</td><th>Estatura</th><td>${r.estatura_cm} cm</td></tr>
+            <tr><th>IMC</th><td>${r.imc}</td><th>Índice Cintura/Estatura</th><td>${r.indice_cintura_estatura}</td></tr>
+            <tr><th>Grasa Corporal</th><td>${r.grasa_corporal_pct} %</td><th>TMB</th><td>${r.tmb_kcal} kcal/día</td></tr>
+          </table>
+
+          <div class="caja-dx">
+            <strong>Diagnóstico Médico:</strong> ${r.diagnostico_medico || 'Pendiente de valoración médica'}<br><br>
+            <strong>Notas e Indicaciones:</strong> ${r.nota_medica || 'Sin observaciones registradas.'}
+          </div>
+
+          <div class="firma">Firma y Cédula del Médico Evaluador</div>
+          <script>window.onload = () => window.print();<\/script>
+        </body>
+        </html>
+      `);
+      ventana.document.close();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const resSes = await fetch('/api/sesion', { credentials: 'same-origin' });
+      if (resSes.ok) {
+        const ses = await resSes.json();
+        rolActual = ses.tipo_usuario;
+      }
+
+      if (rolActual !== 'paciente') {
+        const resPac = await fetch('/api/pacientes/buscar', { credentials: 'same-origin' });
+        const pacientes = await resPac.json();
+        const opts = pacientes.map(p => `<option value="${p.id}">${p.expediente} - ${p.nombre_completo}</option>`).join('');
+        const selDoc = document.getElementById('doc-select-paciente');
+        if (selDoc) selDoc.innerHTML = opts;
+
+        const selGraf = document.getElementById('select-paciente-grafica');
+        if (selGraf) {
+          selGraf.innerHTML = `<option value="">Todos los pacientes (Vista general)</option>` + opts;
+          selGraf.addEventListener('change', () => {
+            const pid = Number(selGraf.value);
+            const filtrado = pid ? historialGlobal.filter(h => h.paciente_id === pid) : historialGlobal;
+            renderizarGrafica(filtrado);
+          });
+        }
+      } else {
+        document.getElementById('filtro-grafica-staff').style.display = 'none';
+      }
+
+      const resEst = await fetch('/api/estadisticas', { credentials: 'same-origin' });
+      if (resEst.ok) {
+        const est = await resEst.json();
+        historialGlobal = est.historialVista || [];
+        renderizarGrafica(historialGlobal);
+
+        document.getElementById('tabla-historial').innerHTML = historialGlobal.map((r, idx) => {
+          const claseTriaje = (r.triaje_nivel || 'Normal').split(' ')[0];
+          return `
+            <tr>
+              <td style="font-size:0.82rem;">${new Date(r.fecha_evaluacion).toLocaleString()}</td>
+              <td><strong>${r.expediente}</strong><br><span style="font-size:0.85rem;">${r.nombre_completo}</span></td>
+              <td><span class="triaje-badge triaje-${claseTriaje}">${r.triaje_nivel || 'Normal'}</span></td>
+              <td>${r.frecuencia_cardiaca_lpm} lpm · ${r.spo2_estimada}% · ${r.temperatura_c}°C</td>
+              <td style="font-size:0.82rem;">
+                Visión: ${r.agudeza_visual || '--'}<br>
+                Audio: ${r.audiometria_umbral || '--'}<br>
+                Eq: ${r.equilibrio_sway_cm ? r.equilibrio_sway_cm + 'cm' : '--'} · EVA: ${r.dolor_eva ?? 0}/10
+              </td>
+              <td><strong>${r.imc}</strong></td>
+              <td style="font-size:0.84rem;">${r.diagnostico_medico || '<span style="color:#64748b;">Sin nota</span>'}</td>
+              <td style="display:flex; flex-direction:column; gap:0.35rem;">
+                <button type="button" class="btn-pdf" onclick="imprimirReportePdf(${idx})">📄 Reporte PDF</button>
+                ${rolActual === 'medico' ? `<button type="button" class="btn-nota" onclick="agregarNotaMedica(${r.evaluacion_id}, '${(r.diagnostico_medico || '').replace(/'/g, '')}', '${(r.nota_medica || '').replace(/'/g, '')}')">✍️ Nota Clínica</button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const resDocs = await fetch('/api/documentos', { credentials: 'same-origin' });
+      if (resDocs.ok) {
+        const docs = await resDocs.json();
+        document.getElementById('tabla-documentos').innerHTML = docs.map(d => `
+          <tr>
+            <td><strong>${d.expediente}</strong></td>
+            <td>${d.nombre_completo}</td>
+            <td>${d.nombre_original}</td>
+            <td>${d.tipo_archivo}</td>
+            <td><a class="btn" href="/api/documentos/descargar/${d.id}">Descargar</a></td>
+          </tr>
+        `).join('');
+      }
+    });
+  </script>
+</body>
+</html>
