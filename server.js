@@ -86,10 +86,19 @@ function renderMensaje(titulo, mensaje, tipo = 'info', textoBoton = 'Volver', de
 }
 
 // ==========================================
-// RUTAS PÚBLICAS (LOGIN Y REGISTRO)
+// RUTAS PÚBLICAS (ESTILOS, FAVICON, LOGIN Y REGISTRO)
 // ==========================================
 app.get('/styles.css', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'styles.css'));
+});
+
+app.get('/favicon.ico', (req, res) => {
+  res.type('image/svg+xml').send(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="16" fill="#6d28d9"/>
+      <path d="M16 34h8l5-14 6 24 5-10h8" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`
+  );
 });
 
 app.get(['/login', '/login.html'], (req, res) => {
@@ -100,6 +109,18 @@ app.get(['/login', '/login.html'], (req, res) => {
 app.get(['/registro', '/registro.html'], (req, res) => {
   if (req.session.userId) return res.redirect('/');
   res.sendFile(path.join(__dirname, 'public', 'registro.html'));
+});
+
+// Endpoint público que expone ÚNICAMENTE el código de autorización para Paciente
+app.get('/api/public/codigo-paciente', async (req, res) => {
+  try {
+    const [filas] = await pool.execute(
+      "SELECT codigo FROM codigos_acceso WHERE tipo_usuario = 'paciente' LIMIT 1"
+    );
+    res.json({ codigo: filas.length ? filas[0].codigo : null });
+  } catch (err) {
+    res.json({ codigo: null });
+  }
 });
 
 app.post('/registrar', async (req, res, next) => {
@@ -156,7 +177,8 @@ app.post('/login', async (req, res, next) => {
       );
     }
 
-    const destinoPostLogin = req.session.returnTo || '/';
+    const destinoGuardado = req.session.returnTo;
+    const destinoPostLogin = (destinoGuardado && !destinoGuardado.includes('favicon')) ? destinoGuardado : '/';
 
     req.session.regenerate(err => {
       if (err) return next(err);
@@ -182,7 +204,12 @@ function requireLogin(req, res, next) {
     if (req.path.startsWith('/api/')) {
       return res.status(401).json({ ok: false, mensaje: 'Tu sesión expiró. Recarga la página e inicia sesión de nuevo.' });
     }
-    if (req.method === 'GET' && !['/login', '/login.html', '/registro', '/registro.html'].includes(req.path)) {
+    const esRecursoEstatico = /\.(ico|css|js|png|jpg|jpeg|svg|map|woff2?)$/i.test(req.path);
+    if (
+      req.method === 'GET' &&
+      !esRecursoEstatico &&
+      !['/login', '/login.html', '/registro', '/registro.html'].includes(req.path)
+    ) {
       req.session.returnTo = req.originalUrl;
     }
     return res.redirect('/login');
@@ -338,7 +365,7 @@ app.get('/api/admin/auditoria', requireRole('admin'), async (req, res, next) => 
 });
 
 // ==========================================
-// CRUD DE PACIENTES (AISLADO POR ROL)
+// CRUD DE PACIENTES (AISLADO POR ROL + VALIDACIÓN FECHA)
 // ==========================================
 app.get('/api/pacientes/buscar', async (req, res, next) => {
   try {
@@ -369,6 +396,20 @@ app.post('/api/pacientes', requireRole('admin', 'medico', 'paciente'), async (re
     const { expediente, nombre_completo, fecha_nacimiento, sexo, alergias, usuario_id } = req.body;
     const esPaciente = req.session.tipoUsuario === 'paciente';
 
+    const fechaNacStr = String(fecha_nacimiento || '').trim();
+    const hoyTijuana = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' });
+    if (!fechaNacStr || fechaNacStr > hoyTijuana) {
+      return res.status(400).send(
+        renderMensaje(
+          'Fecha de nacimiento inválida',
+          'No se puede registrar a una persona con una fecha de nacimiento futura (aún no nacida).',
+          'error',
+          'Corregir datos',
+          '/'
+        )
+      );
+    }
+
     if (esPaciente) {
       const [yaExiste] = await pool.execute('SELECT id FROM pacientes WHERE usuario_id = ?', [req.session.userId]);
       if (yaExiste.length) {
@@ -384,7 +425,7 @@ app.post('/api/pacientes', requireRole('admin', 'medico', 'paciente'), async (re
     await pool.execute(
       `INSERT INTO pacientes (expediente, nombre_completo, fecha_nacimiento, sexo, alergias, usuario_id)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [expFinal, String(nombre_completo || '').trim(), fecha_nacimiento, sexo, String(alergias || 'Ninguna').trim(), userIdFinal]
+      [expFinal, String(nombre_completo || '').trim(), fechaNacStr, sexo, String(alergias || 'Ninguna').trim(), userIdFinal]
     );
     await registrarAuditoria(req, 'Alta de expediente', `Expediente ${expFinal} (${nombre_completo})`);
     res.send(renderMensaje('Ficha registrada', `Expediente ${expFinal} guardado correctamente en SRDM.`, 'exito', 'Continuar', '/'));
@@ -649,7 +690,7 @@ app.get('/api/documentos/descargar/:id', async (req, res, next) => {
       'SELECT nombre_original, tipo_archivo, contenido_blob FROM documentos_clinicos WHERE id = ?',
       [req.params.id]
     );
-    if (!filas.length) return res.status(404).send('Documento no encontrado.');
+    if (!filas.length) return res.status(404).send(renderMensaje('No encontrado', 'El documento solicitado no existe.', 'error', 'Volver', '/expedientes.html'));
     const doc = filas[0];
     res.setHeader('Content-Type', doc.tipo_archivo === 'PDF' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${doc.nombre_original}"`);
@@ -707,6 +748,24 @@ app.post('/logout', async (req, res, next) => {
     res.clearCookie('connect.sid', { path: '/' });
     res.redirect('/login');
   });
+});
+
+// ==========================================
+// MANEJADORES DE ERRORES (404 Y 500 CON DISEÑO)
+// ==========================================
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ ok: false, mensaje: `La ruta ${req.originalUrl} no existe en la API.` });
+  }
+  res.status(404).send(
+    renderMensaje(
+      'Página no encontrada (404)',
+      `La dirección "${req.originalUrl}" no existe en el sistema SRDM.`,
+      'error',
+      'Ir al panel principal',
+      '/'
+    )
+  );
 });
 
 app.use((err, req, res, next) => {

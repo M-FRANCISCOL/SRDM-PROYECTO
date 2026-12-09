@@ -4,20 +4,244 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iniciar Sesión - SRDM</title>
-  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f4f3ff;
+      padding: 20px;
+    }
+    .login-card {
+      display: flex;
+      width: 100%;
+      max-width: 900px;
+      min-height: 520px;
+      background: #ffffff;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(76, 29, 149, 0.18), 0 8px 24px rgba(109, 40, 217, 0.12);
+    }
+    .login-left {
+      flex: 1.1;
+      padding: 48px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #ffffff;
+    }
+    .login-left h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #1e1b4b;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .login-subtitle {
+      text-align: center;
+      color: #64748b;
+      font-size: 0.95rem;
+      margin-bottom: 30px;
+    }
+    .pill-input-group {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: #ffffff;
+      border-radius: 50px;
+      padding: 13px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 6px 20px rgba(109, 40, 217, 0.14), 0 2px 8px rgba(0, 0, 0, 0.04);
+      border: 1px solid #ede9fe;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .pill-input-group:focus-within {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(109, 40, 217, 0.24);
+      border-color: #8b5cf6;
+    }
+    .pill-icon {
+      margin-right: 12px;
+      font-size: 1.1rem;
+      color: #6d28d9;
+    }
+    .pill-input-group input {
+      border: none;
+      outline: none;
+      width: 100%;
+      font-size: 0.95rem;
+      color: #1e1b4b;
+      background: transparent;
+    }
+    .toggle-pass {
+      cursor: pointer;
+      color: #6d28d9;
+      font-size: 1.1rem;
+      user-select: none;
+      margin-left: 8px;
+    }
+    .login-options {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      margin-bottom: 26px;
+      padding: 0 8px;
+      color: #6d28d9;
+    }
+    .login-options label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .login-options input[type="checkbox"] {
+      accent-color: #6d28d9;
+    }
+    .btn-gradient-signin {
+      width: 220px;
+      margin: 0 auto 22px auto;
+      display: block;
+      padding: 13px 24px;
+      border: none;
+      border-radius: 50px;
+      background: linear-gradient(90deg, #8b5cf6 0%, #4c1d95 100%);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(109, 40, 217, 0.35);
+      transition: transform 0.2s, opacity 0.2s;
+    }
+    .btn-gradient-signin:hover {
+      transform: translateY(-2px);
+      opacity: 0.95;
+    }
+    .register-link {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #64748b;
+    }
+    .register-link a {
+      color: #6d28d9;
+      font-weight: 700;
+      text-decoration: none;
+      margin-left: 4px;
+    }
+    .register-link a:hover { text-decoration: underline; }
+
+    .login-right {
+      flex: 0.95;
+      background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 50%, #3b0764 100%);
+      color: #ffffff;
+      padding: 40px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .login-right h2 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .login-right p {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      opacity: 0.95;
+      max-width: 290px;
+      margin-bottom: 24px;
+    }
+    .qr-box {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 18px;
+      box-shadow: 0 12px 28px rgba(30, 27, 75, 0.3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .qr-caption {
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 6px 14px;
+      border-radius: 20px;
+      word-break: break-all;
+      max-width: 280px;
+    }
+
+    @media (max-width: 768px) {
+      .login-card { flex-direction: column; }
+      .login-left { padding: 36px 24px; }
+      .login-right { padding: 32px 20px; }
+    }
+  </style>
 </head>
-<body class="centrado">
-  <div class="tarjeta-mensaje">
-    <h1>SRDM</h1>
-    <p>Sistema de Recolección de Datos Médicos</p>
-    <form action="/login" method="post" style="text-align:left;">
-      <label for="nombre_usuario">Usuario</label>
-      <input id="nombre_usuario" name="nombre_usuario" required maxlength="50">
-      <label for="password">Contraseña</label>
-      <input id="password" type="password" name="password" required>
-      <button type="submit" style="width:100%;">Entrar al Sistema</button>
-    </form>
-    <p style="margin-top:1rem;"><a href="/registro.html">¿No tienes cuenta? Regístrate con tu código</a></p>
+<body>
+  <div class="login-card">
+    <div class="login-left">
+      <h1>¡Hola!</h1>
+      <p class="login-subtitle">Inicia sesión en tu cuenta SRDM</p>
+
+      <form action="/login" method="post">
+        <div class="pill-input-group">
+          <span class="pill-icon">👤</span>
+          <input id="nombre_usuario" name="nombre_usuario" placeholder="Nombre de usuario" required maxlength="50" autocomplete="username">
+        </div>
+
+        <div class="pill-input-group">
+          <span class="pill-icon">🔒</span>
+          <input id="password" type="password" name="password" placeholder="Contraseña" required autocomplete="current-password">
+          <span class="toggle-pass" id="btnVerPass" title="Mostrar/ocultar contraseña">👁️</span>
+        </div>
+
+        <div class="login-options">
+          <label><input type="checkbox" id="recordarme"> Recordarme</label>
+          <span>Acceso Clínico Seguro</span>
+        </div>
+
+        <button type="submit" class="btn-gradient-signin">INICIAR SESIÓN</button>
+      </form>
+
+      <p class="register-link">
+        ¿No tienes una cuenta? <a href="/registro.html">Crear cuenta</a>
+      </p>
+    </div>
+
+    <div class="login-right">
+      <h2>¡Bienvenido!</h2>
+      <p>Escanea este código QR con la cámara de tu teléfono para abrir la plataforma SRDM y realizar mediciones biomédicas.</p>
+
+      <div class="qr-box">
+        <div id="qrAccesoPagina"></div>
+      </div>
+
+      <span class="qr-caption" id="textoUrlQr">Acceso directo móvil</span>
+    </div>
   </div>
+
+  <script>
+    const urlActual = window.location.origin;
+    new QRCode(document.getElementById("qrAccesoPagina"), {
+      text: urlActual,
+      width: 155,
+      height: 155,
+      colorDark: "#3b0764",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+    document.getElementById("textoUrlQr").textContent = urlActual.replace(/^https?:\/\//, "");
+
+    document.getElementById("btnVerPass").addEventListener("click", () => {
+      const pass = document.getElementById("password");
+      pass.type = pass.type === "password" ? "text" : "password";
+    });
+  </script>
 </body>
 </html>

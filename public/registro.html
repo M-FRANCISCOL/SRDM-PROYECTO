@@ -9,17 +9,43 @@
 <body class="centrado">
   <div class="tarjeta-mensaje">
     <h1>SRDM · Registro</h1>
-    <p>Códigos de autorización: <b>SRDM-ADMIN-26</b>, <b>SRDM-MED-26</b>, <b>SRDM-PAC-26</b></p>
+    <p style="color: var(--muted); font-size: 0.92rem;">Crea tu cuenta para acceder al sistema clínico.</p>
+
+    <div id="cajaCodigoPaciente" class="info-codigo-paciente">
+      <strong>Código de autorización para Paciente:</strong>
+      <span id="valorCodigoPaciente">Cargando...</span>
+    </div>
+
     <form action="/registrar" method="post" style="text-align:left;">
       <label for="nombre_usuario">Nombre de usuario</label>
-      <input id="nombre_usuario" name="nombre_usuario" required maxlength="50">
+      <input id="nombre_usuario" name="nombre_usuario" required maxlength="50" placeholder="Ej. juan_perez">
+
       <label for="password">Contraseña (mínimo 8 caracteres)</label>
-      <input id="password" type="password" name="password" required minlength="8">
+      <input id="password" type="password" name="password" required minlength="8" placeholder="Mínimo 8 caracteres">
+
       <label for="codigo_acceso">Código de autorización</label>
-      <input id="codigo_acceso" name="codigo_acceso" required maxlength="30">
-      <button type="submit" style="width:100%;">Registrar Cuenta</button>
+      <input id="codigo_acceso" name="codigo_acceso" required maxlength="30" placeholder="Ingresa el código de autorización">
+
+      <button type="submit" style="width:100%; margin-top: 0.75rem;">Registrar Cuenta</button>
     </form>
-    <p style="margin-top:1rem;"><a href="/login.html">Volver al inicio de sesión</a></p>
+
+    <p style="margin-top:1.25rem;"><a href="/login.html">Volver al inicio de sesión</a></p>
   </div>
+
+  <script>
+    fetch('/api/public/codigo-paciente')
+      .then(r => r.json())
+      .then(data => {
+        const span = document.getElementById('valorCodigoPaciente');
+        if (data.codigo) {
+          span.innerHTML = `<code style="font-weight:700; font-size:1rem;">${data.codigo}</code>`;
+        } else {
+          span.textContent = 'Solicítalo en recepción';
+        }
+      })
+      .catch(() => {
+        document.getElementById('valorCodigoPaciente').textContent = 'Solicítalo en recepción';
+      });
+  </script>
 </body>
 </html>
